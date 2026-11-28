@@ -19,7 +19,7 @@ export function statementLines(items, page) {
 const dateStart = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4}|[\/-]\d{2})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:,?\s+\d{4})?)(?=\s|$)/i;
 const moneyPattern = /(?:[-+]?\$?\(?\d[\d,]*\.\d{2}\)?(?:\s*(?:CR|DR))?)/gi;
 // Wells Fargo: card ending, transaction date, posting date, reference, merchant.
-const cardRow = /^\d{4}\s+(\d{2}\/\d{2})\s+(\d{2}\/\d{2})\s+([A-Z0-9]{10,})\s+(.+)$/i;
+const cardRow = /^(?:\d{4}\s+)?(\d{2}\/\d{2})\s+(\d{2}\/\d{2})\s+([A-Z0-9]{10,})\s+(.+)$/i;
 const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
 function parseDate(raw, month) {
@@ -75,7 +75,7 @@ export function parseStatement(lines, month, mode = 'card') {
         const notes = [];
         const parsed = parseDate(first[0], month);
         if (parsed.date && !parsed.date.startsWith(month + '-')) {
-            skipped.push({...line, reason: `Outside audit month ${month} (${parsed.date}).`});
+            skipped.push({...line, date:parsed.date, reason: `Outside audit month ${month} (${parsed.date}).`});
             continue;
         }
         let rest = transactionText.slice(first[0].length).trim();
@@ -115,4 +115,17 @@ export function parseStatement(lines, month, mode = 'card') {
         rows.push({date:parsed.date, name:description, amount, type, category:'uncategorized', source:line.text, page:line.page, notes});
     }
     return {rows, skipped};
+}
+
+export function statementMonthNotice(skipped) {
+    const counts = new Map();
+    for (const row of skipped) {
+        if (!row.date) continue;
+        const month = row.date.slice(0,7);
+        counts.set(month, (counts.get(month) || 0) + 1);
+    }
+    if (!counts.size) return '';
+    const months = Array.from(counts).sort(([a],[b]) => a.localeCompare(b))
+        .map(([month,count]) => `${month} (${count})`).join(', ');
+    return ` Transactions found in other months: ${months}. Open the matching audit month and import there. The transaction date, not the statement closing date, determines the audit month.`;
 }

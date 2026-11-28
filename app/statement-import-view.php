@@ -23,7 +23,7 @@ $importMaxRows = $importMaxVars > 0 ? max(1, min(1000, (int)floor(($importMaxVar
     <details id="statement-source" hidden><summary>Statement source / skipped rows</summary><pre id="statement-text"></pre></details>
 </details>
 <script type="application/json" id="statement-config"><?= json_encode(['month' => $auditMonth, 'categories' => $auditCategories, 'maxRows' => $importMaxRows], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-<script type="module" src="app/statement-import.mjs"></script>
+<script type="module" src="app/statement-import.mjs?v=<?= filemtime(__DIR__ . '/statement-import.mjs') ?>"></script>
 <style>
 .statement-import { margin:20px 0; padding:16px; border:1px solid var(--line); border-radius:8px; }
 .statement-import summary { cursor:pointer; font-weight:800; }

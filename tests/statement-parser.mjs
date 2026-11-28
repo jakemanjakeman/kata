@@ -1,5 +1,5 @@
 import assert from 'assert';
-import {parseStatement, statementLines} from '../app/statement-parser.mjs';
+import {parseStatement, statementLines, statementMonthNotice} from '../app/statement-parser.mjs';
 
 function line(text, page = 1) { return {text, page, cells:[{text, x:0, width:500}]}; }
 const result = parseStatement([
@@ -96,4 +96,15 @@ assert.strictEqual(wells.skipped.length, 1);
 assert(wells.skipped[0].reason.includes('2026-02-28'));
 assert.strictEqual(parseStatement([line('4609 03/08 03/09 2469216EK2YX6PYQE SHOP 102.00')], '2026-03').rows[0].name, 'SHOP');
 assert.strictEqual(parseStatement([line('4609 ACCOUNT SUMMARY 150.22')], '2026-03').rows.length, 0);
+const payment = parseStatement([line('04/02 04/02 F558300FC00CHGDDA AUTOMATIC PAYMENT - THANK YOU 74.43')], '2026-04');
+assert.strictEqual(payment.rows[0].name, 'AUTOMATIC PAYMENT - THANK YOU');
+assert.strictEqual(payment.rows[0].date, '2026-04-02');
+const aprilPurchases = parseStatement([
+    wellsTransaction('03/08','03/09','2469216EK2YX6PYQE','SHOP','102.00'),
+    wellsTransaction('03/16','03/16','2444500EWEJ4JWASD','CAFE','11.84')
+], '2026-04');
+assert.strictEqual(aprilPurchases.rows.length, 0);
+assert(statementMonthNotice(aprilPurchases.skipped).includes('2026-03 (2)'));
+assert.strictEqual(statementMonthNotice([]), '');
+assert.strictEqual(statementMonthNotice([{reason:'Date found, but no amount detected.'}]), '');
 console.log('Statement parser tests passed.');
