@@ -50,4 +50,50 @@ const extracted = statementLines([
 assert.strictEqual(extracted[0].text,'11/01 SHOP 12.34');
 assert.strictEqual(extracted[1].page,2);
 assert.strictEqual(parseStatement(extracted,'2026-11').rows.length,2);
+// Reproduce the Wells Fargo layout through the PDF.js text-item grouping path.
+function wellsLine(cells, y, page = 2) {
+    return statementLines(cells.map(([str, x, width = 40]) => ({
+        str, width, transform:[1,0,0,1,x,y]
+    })), page)[0];
+}
+function wellsTransaction(date, posted, reference, merchant, amount, x = 920) {
+    return wellsLine([
+        ['4609',40], [date,109], [posted,159], [reference,225,145],
+        [merchant,381,280], [amount,x,32]
+    ], 500);
+}
+const wells = parseStatement([
+    line('Transactions (continued from previous page)', 2),
+    wellsLine([['Card',40],['Trans',109],['Post',159],['Reference Number',225,120],
+        ['Description',381,80],['Credits',807,45],['Charges',897,55]], 700),
+    wellsLine([['Ending',40],['Date',109],['Date',159]], 685),
+    line('Purchases, Balance Transfers & Other Charges', 2),
+    wellsTransaction('03/08','03/09','2469216EK2YX6PYQE',"LOWES #01875* ATLANTA GA",'102.00'),
+    wellsTransaction('03/16','03/16','2444500EWEJ4JWASD','WENDYS #239 HAPEVILLE GA','11.84'),
+    wellsTransaction('03/18','03/18','2449216EX2X5SG5Q4','HEIFER INTL HEIFER.ORG AR','20.00'),
+    wellsTransaction('03/23','03/23','2444571F28PXZZJQ0','KROGER #488 ATLANTA GA','16.38'),
+    line('TOTAL PURCHASES, BALANCE TRANSFERS & OTHER CHARGES FOR THIS PERIOD $150.22', 2),
+    line('Fees Charged', 2),
+    line('TOTAL FEES CHARGED FOR THIS PERIOD $0.00', 2),
+    line('Interest Charged', 2),
+    line('INTEREST CHARGE ON PURCHASES 0.00', 2),
+    line('INTEREST CHARGE ON CASH ADVANCES 0.00', 2),
+    line('TOTAL INTEREST CHARGED FOR THIS PERIOD $0.00', 2),
+    line('Payments and Other Credits', 2),
+    wellsTransaction('03/24','03/25','2444571F28PXZZJQ1','MERCHANT REFUND','11.84',820),
+    wellsTransaction('02/28','03/01','2444571F28PXZZJQ2','PRIOR MONTH','9.00')
+], '2026-03');
+assert.deepStrictEqual(wells.rows.map(row => [row.date,row.name,row.amount,row.type]), [
+    ['2026-03-08',"LOWES #01875* ATLANTA GA",'102.00','expense'],
+    ['2026-03-16','WENDYS #239 HAPEVILLE GA','11.84','expense'],
+    ['2026-03-18','HEIFER INTL HEIFER.ORG AR','20.00','expense'],
+    ['2026-03-23','KROGER #488 ATLANTA GA','16.38','expense'],
+    ['2026-03-24','MERCHANT REFUND','11.84','income']
+]);
+assert(wells.rows.every(row => row.page === 2 && row.source.startsWith('4609 ')));
+assert(wells.rows.every(row => !row.notes.some(note => note.includes('Income/expense inferred'))));
+assert.strictEqual(wells.skipped.length, 1);
+assert(wells.skipped[0].reason.includes('2026-02-28'));
+assert.strictEqual(parseStatement([line('4609 03/08 03/09 2469216EK2YX6PYQE SHOP 102.00')], '2026-03').rows[0].name, 'SHOP');
+assert.strictEqual(parseStatement([line('4609 ACCOUNT SUMMARY 150.22')], '2026-03').rows.length, 0);
 console.log('Statement parser tests passed.');

@@ -18,6 +18,8 @@ export function statementLines(items, page) {
 
 const dateStart = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4}|[\/-]\d{2})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:,?\s+\d{4})?)(?=\s|$)/i;
 const moneyPattern = /(?:[-+]?\$?\(?\d[\d,]*\.\d{2}\)?(?:\s*(?:CR|DR))?)/gi;
+// Wells Fargo: card ending, transaction date, posting date, reference, merchant.
+const cardRow = /^\d{4}\s+(\d{2}\/\d{2})\s+(\d{2}\/\d{2})\s+([A-Z0-9]{10,})\s+(.+)$/i;
 const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
 function parseDate(raw, month) {
@@ -56,12 +58,15 @@ export function parseStatement(lines, month, mode = 'card') {
     const rows = [], skipped = [];
     let columns = [];
     for (const line of lines) {
-        const first = line.text.match(dateStart);
+        const card = line.text.match(cardRow);
+        const transactionText = card ? `${card[1]} ${card[2]} ${card[4]}` : line.text;
+        const first = transactionText.match(dateStart);
         if (!first) {
             // Column positions are useful only when distinct headings exist.
             const headings = line.cells.map(cell => {
-                const text = cell.text.toLowerCase();
-                const kind = /balance/.test(text) ? 'balance' : /withdrawal|debit|money out/.test(text) ? 'expense' : /deposit|credit|money in/.test(text) ? 'income' : /amount/.test(text) ? 'amount' : '';
+                const text = cell.text.toLowerCase().trim();
+                // Section titles and totals must not replace the table's columns.
+                const kind = /^(?:(?:running|daily|ending)\s+)?balance$/.test(text) ? 'balance' : /^(?:withdrawals?|debits?|charges|money out)$/.test(text) ? 'expense' : /^(?:deposits?|credits?|money in)$/.test(text) ? 'income' : /^(?:(?:transaction)\s+)?amount$/.test(text) ? 'amount' : '';
                 return {kind, x: cell.x + cell.width / 2};
             }).filter(cell => cell.kind);
             if (headings.length && /date|description|balance|debit|credit|withdrawal|deposit|amount/i.test(line.text)) columns = headings;
@@ -73,7 +78,7 @@ export function parseStatement(lines, month, mode = 'card') {
             skipped.push({...line, reason: `Outside audit month ${month} (${parsed.date}).`});
             continue;
         }
-        let rest = line.text.slice(first[0].length).trim();
+        let rest = transactionText.slice(first[0].length).trim();
         const posting = rest.match(dateStart);
         if (posting) { rest = rest.slice(posting[0].length).trim(); notes.push('Two dates found; using the first.'); }
         const amounts = moneyTokens(rest);
