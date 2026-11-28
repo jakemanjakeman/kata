@@ -104,6 +104,19 @@ function saveExpensesAudit(string $path, string $scope, string $month, array $it
     }
 }
 
+function expensesAuditMonthlyTotals(array $audits, string $scope, int $year): array
+{
+    $months = [];
+    for ($number = 1; $number <= 12; $number++) {
+        $key = sprintf('%04d-%02d', $year, $number);
+        $items = $audits[$scope][$key]['items'] ?? [];
+        $report = expensesAuditReport($items);
+        $months[] = ['month' => $key, 'has_items' => $items !== [],
+            'income' => $report['income'], 'expense' => $report['expense']];
+    }
+    return $months;
+}
+
 function expensesAuditYearTotals(array $audits, string $scope, int $year): array
 {
     $totals = ['income' => 0, 'expense' => 0, 'net' => 0, 'months' => 0];

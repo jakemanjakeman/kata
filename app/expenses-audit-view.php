@@ -80,6 +80,7 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 </article>
 <?php endforeach; ?>
 </div>
+<?php require __DIR__ . '/expenses-audit-chart.php'; ?>
 </section>
 <nav class="audit-month-nav" aria-label="<?= $auditYear ?> audit months">
 <?php foreach (['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] as $monthIndex => $monthLabel): ?>

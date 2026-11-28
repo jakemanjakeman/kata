@@ -38,6 +38,11 @@ try {
     ], 'business' => ['2026-01' => ['items' => [$items[1]]]]];
     auditCheck(expensesAuditYearTotals($yearFixture, 'personal', 2026) === ['income'=>10030,'expense'=>2020,'net'=>8010,'months'=>2], 'Year surplus sums monthly splits in exact cents and excludes other years/scopes and empty months');
     auditCheck(expensesAuditYearTotals($yearFixture, 'business', 2026)['net'] === 10030, 'Income-only audits included');
+    $monthly = expensesAuditMonthlyTotals($yearFixture, 'personal', 2026);
+    auditCheck(count($monthly) === 12 && $monthly[0]['month'] === '2026-01' && $monthly[11]['month'] === '2026-12', 'Chart includes January through December in order');
+    auditCheck($monthly[0]['income'] === 10030 && $monthly[0]['expense'] === 1010 && $monthly[1]['income'] === 0 && $monthly[1]['has_items'], 'Monthly chart totals match saved reports, including zero income');
+    auditCheck(!$monthly[2]['has_items'] && !$monthly[11]['has_items'], 'Empty and missing months are chart gaps');
+    auditCheck(array_sum(array_column($monthly, 'income')) - array_sum(array_column($monthly, 'expense')) === 8010, 'Chart agrees with yearly net');
     auditCheck(expensesAuditYearTotals([], 'personal', 2026) === ['income'=>0,'expense'=>0,'net'=>0,'months'=>0], 'Empty year totals are zero');
     auditCheck(expensesAuditYearTotals(['personal'=>['2026-02'=>['items'=>[$items[0]]]]], 'personal', 2026)['net'] === -1010, 'Expense-only year is a deficit');
     $report = expensesAuditReport($items);
@@ -77,6 +82,7 @@ try {
         auditCheck(strpos($html, $auditEditing ? 'data-field="date" type="date" min="2026-09-01" max="2026-09-30"' : '<td>2026-09-30</td>') !== false, 'Editor date limits and report date render');
         auditCheck(strpos($html, '<script>alert(1)</script>') === false, 'Descriptions cannot inject scripts');
         auditCheck(strpos($html, 'Year-to-date deficit') !== false && strpos($html, '$0.00 income &minus; $10.10 expenses') !== false, 'Year deficit and income/expense totals render in editor and report');
+        auditCheck(strpos($html, 'Monthly income and expenses &middot; 2026') !== false && strpos($html, 'stroke-dasharray="7 5"') !== false && strpos($html, 'Sep 2026 Expenses: $10.10') !== false, 'Year chart renders both series and exact point labels');
     }
     $isAuthenticated = false;
     ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
