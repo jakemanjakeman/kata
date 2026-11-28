@@ -104,6 +104,20 @@ function saveExpensesAudit(string $path, string $scope, string $month, array $it
     }
 }
 
+function expensesAuditYearTotals(array $audits, string $scope, int $year): array
+{
+    $totals = ['income' => 0, 'expense' => 0, 'net' => 0, 'months' => 0];
+    foreach ($audits[$scope] ?? [] as $month => $audit) {
+        if (substr((string)$month, 0, 4) !== (string)$year || empty($audit['items'])) { continue; }
+        $report = expensesAuditReport($audit['items']);
+        $totals['income'] += $report['income'];
+        $totals['expense'] += $report['expense'];
+        $totals['months']++;
+    }
+    $totals['net'] = $totals['income'] - $totals['expense'];
+    return $totals;
+}
+
 function expensesAuditCategoryAverages(array $audits, string $scope, int $year): array
 {
     $months = 0;

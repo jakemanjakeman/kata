@@ -52,14 +52,25 @@ main.app-shell.is-audit { width:calc(100% - 32px); max-width:none; }
     <?php if ($auditYear > 1000): ?><a href="<?= $auditEscape(financeScopeUrl('finance.php?page=audit&month=' . ($auditYear - 1) . substr($auditMonth, 4))) ?>">&larr; <?= $auditYear - 1 ?></a><?php endif; ?>
     <?php if ($auditYear < 9999): ?><a href="<?= $auditEscape(financeScopeUrl('finance.php?page=audit&month=' . ($auditYear + 1) . substr($auditMonth, 4))) ?>"><?= $auditYear + 1 ?> &rarr;</a><?php endif; ?>
 </form>
-<?php $auditAverages = expensesAuditCategoryAverages($audits, $financeScope, $auditYear); ?>
+<?php
+$auditAverages = expensesAuditCategoryAverages($audits, $financeScope, $auditYear);
+$auditYearTotals = expensesAuditYearTotals($audits, $financeScope, $auditYear);
+$auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals['net'] < 0 ? 'Deficit' : 'Break even');
+?>
 <section class="audit-hero" aria-labelledby="audit-hero-title">
-<h2 id="audit-hero-title">Highest spending categories &middot; <?= $auditYear ?> &middot; <?= ucfirst($financeScope) ?></h2>
+<h2 id="audit-hero-title">Year overview &middot; <?= $auditYear ?> &middot; <?= ucfirst($financeScope) ?></h2>
 <?php if ($auditAverages['categories'] === []): ?>
 <p class="subtitle">Save expenses in an audit to see your top categories and monthly averages here.</p>
 <?php else: ?>
 <p class="subtitle">Average monthly expenses across <?= $auditAverages['months'] ?> saved month<?= $auditAverages['months'] === 1 ? '' : 's' ?> with items. Empty and missing audits are excluded; categories with no spending in an included month count as $0. Income is excluded.</p>
+<?php endif; ?>
 <div class="audit-hero-grid">
+<article class="audit-hero-card">
+<h3>Year-to-date <?= strtolower($auditYearBalance) ?></h3>
+<strong class="audit-hero-amount"><?= $auditEscape(formatMoney(abs($auditYearTotals['net']) / 100)) ?></strong>
+<p><?= $auditEscape(formatMoney($auditYearTotals['income'] / 100)) ?> income &minus; <?= $auditEscape(formatMoney($auditYearTotals['expense'] / 100)) ?> expenses</p>
+<p>Across <?= $auditYearTotals['months'] ?> saved month<?= $auditYearTotals['months'] === 1 ? '' : 's' ?> with items in <?= $auditYear ?>.</p>
+</article>
 <?php foreach ($auditAverages['categories'] as $rank => $categoryAverage): ?>
 <article class="audit-hero-card">
 <h3><?= $rank + 1 ?>. <?= $auditEscape($auditCategories[$categoryAverage['category']] ?? ucwords(str_replace('_', ' ', $categoryAverage['category']))) ?></h3>
@@ -69,7 +80,6 @@ main.app-shell.is-audit { width:calc(100% - 32px); max-width:none; }
 </article>
 <?php endforeach; ?>
 </div>
-<?php endif; ?>
 </section>
 <nav class="audit-month-nav" aria-label="<?= $auditYear ?> audit months">
 <?php foreach (['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] as $monthIndex => $monthLabel): ?>
