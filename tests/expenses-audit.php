@@ -69,6 +69,7 @@ try {
     auditCheck(validateAuditItems([$row], [], $categories, $items)[0]['account_name'] === 'Bank', 'Historical accounts remain editable');
     // Render the real view with fixture data, never loading personal finance data.
     require __DIR__ . '/../app/finance-scope.php';
+    function budgetConfiguration(array $data, string $scope): array { return ['categories'=>[['id'=>'uncategorized','name'=>'Uncategorized','bucket'=>'household']]]; }
     function billCategoryOptions(): array { return ['uncategorized' => 'Uncategorized']; }
     function formatMoney(float $amount): string { return '$' . number_format($amount, 2); }
     $financeScope = 'personal'; $auditMonth = '2026-09'; $data = ['accounts' => $accounts];

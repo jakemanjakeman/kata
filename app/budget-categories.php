@@ -8,13 +8,14 @@ $deletedBuckets = $posted && is_array($_POST['delete_buckets'] ?? null) ? $_POST
 ?>
 <p class="detail-nav"><a href="finance.php?page=budget&amp;finance_scope=<?= $financeScope ?>">Back to budget</a></p>
 <section class="panel" aria-labelledby="category-settings-title">
-    <h2 class="stage-title" id="category-settings-title"><?= ucfirst($financeScope) ?> Budget Categories</h2>
-    <p>Add or rename categories and assign them to parent buckets. Your saved budget amounts stay with each category when you rename or move it.</p>
+    <h2 class="stage-title" id="category-settings-title"><?= ucfirst($financeScope) ?> Audit &amp; Budget Categories</h2>
+    <p>Add or rename categories and assign them to parent buckets. Categories are shared by audits and budget exploration in this scope. Renaming keeps existing assignments and budget amounts. Deleted categories remain labeled in historical audits but are removed from new choices. Uncategorized is kept as a fallback.</p>
     <p>To delete, select the items below and save. Deleting a category also removes its annual budget allocation. Move or delete a bucket's categories before deleting the bucket. Keep at least one parent bucket.</p>
     <?php if ($error !== ''): ?><p class="notice" role="alert"><?= $escape($error) ?></p><?php endif; ?>
     <?php if (($_GET['saved'] ?? '') === '1' && $error === ''): ?><p class="notice" role="status">Category settings saved.</p><?php endif; ?>
-    <form method="post" action="finance.php?page=budget&amp;categories=1&amp;finance_scope=<?= $financeScope ?>" class="form-grid">
+    <form method="post" action="finance.php?page=settings&amp;finance_scope=<?= $financeScope ?>" class="form-grid">
         <input type="hidden" name="action" value="save_budget_config">
+        <input type="hidden" name="settings_csrf" value="<?= $escape($_SESSION['audit_csrf'] ?? '') ?>">
         <input type="hidden" name="finance_scope" value="<?= $financeScope ?>">
         <h3 class="stage-title">Parent buckets</h3>
         <div class="summary-grid">
@@ -39,7 +40,7 @@ $deletedBuckets = $posted && is_array($_POST['delete_buckets'] ?? null) ? $_POST
                 <div class="account-input">
                     <label for="category-<?= $escape($id) ?>">Category name</label>
                     <input id="category-<?= $escape($id) ?>" name="category_names[<?= $escape($id) ?>]" value="<?= $escape($posted ? ($_POST['category_names'][$id] ?? '') : $category['name']) ?>" maxlength="100" required>
-                    <label><input type="checkbox" name="delete_categories[]" value="<?= $escape($id) ?>" <?= in_array($id, $deletedCategories, true) ? 'checked' : '' ?>> Delete <?= $escape($category['name']) ?> and its <?= $escape(formatMoney((float)($data['budgets'][$financeScope][$id] ?? 0))) ?> annual allocation</label>
+                    <?php if ($id !== 'uncategorized'): ?><label><input type="checkbox" name="delete_categories[]" value="<?= $escape($id) ?>" <?= in_array($id, $deletedCategories, true) ? 'checked' : '' ?>> Delete <?= $escape($category['name']) ?> and its <?= $escape(formatMoney((float)($data['budgets'][$financeScope][$id] ?? 0))) ?> annual allocation</label><?php else: ?><p>Default fallback category</p><?php endif; ?>
                 </div>
                 <div class="account-input">
                     <label for="parent-<?= $escape($id) ?>">Parent bucket for <?= $escape($category['name']) ?></label>

@@ -5,7 +5,9 @@ $auditAccounts = array_column($data['accounts'], 'name', 'id');
 foreach ($audit['items'] ?? [] as $item) {
     if (!isset($auditAccounts[$item['account_id']])) { $auditAccounts[$item['account_id']] = $item['account_name'] . ' (previous account)'; }
 }
-$auditCategories = billCategoryOptions();
+$auditCategoryConfig = budgetConfiguration($data, $financeScope);
+$auditCategories = auditCategoryOptions($auditCategoryConfig, $audit['items'] ?? []);
+$auditCategoryLabels = array_column($auditCategoryConfig['categories'], 'name', 'id') + ($auditCategoryConfig['retired_categories'] ?? []) + billCategoryOptions();
 $auditYear = (int)substr($auditMonth, 0, 4);
 $auditYears = range(max(1000, (int)date('Y') - 5), min(9999, (int)date('Y') + 1));
 $auditYears[] = $auditYear;
@@ -44,6 +46,7 @@ main.app-shell.is-audit { width:calc(100% - 32px); max-width:none; }
 <?php if (!$isAuthenticated): ?>
 <p class="empty">Unlock Money Kata to view your audits.</p>
 <?php else: ?>
+<p class="detail-nav"><a href="<?= $auditEscape(financeScopeUrl('finance.php?page=settings')) ?>">Manage categories in Settings</a></p>
 <p class="subtitle">Audits are for review only. Adding, editing, or removing audit items does not change daily check-in records, account balances, recurring bills or income, or forecasts.</p>
 <form class="audit-toolbar" method="get">
     <input type="hidden" name="page" value="audit"><input type="hidden" name="finance_scope" value="<?= $financeScope ?>">
@@ -73,7 +76,7 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 </article>
 <?php foreach ($auditAverages['categories'] as $rank => $categoryAverage): ?>
 <article class="audit-hero-card">
-<h3><?= $rank + 1 ?>. <?= $auditEscape($auditCategories[$categoryAverage['category']] ?? ucwords(str_replace('_', ' ', $categoryAverage['category']))) ?></h3>
+<h3><?= $rank + 1 ?>. <?= $auditEscape($auditCategoryLabels[$categoryAverage['category']] ?? ucwords(str_replace('_', ' ', $categoryAverage['category']))) ?></h3>
 <strong class="audit-hero-amount"><?= $auditEscape(formatMoney($categoryAverage['average_cents'] / 100)) ?></strong>
 <p>average / month</p>
 <p><?= $auditEscape(formatMoney($categoryAverage['total_cents'] / 100)) ?> total in saved audits</p>
@@ -160,10 +163,10 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 <?php if ($audit['items'] === []): ?><p class="empty">No items recorded. Edit this audit to add income or expenses.</p><?php else: ?>
 <?php foreach (['categories' => 'Category', 'accounts' => 'Account'] as $group => $label): ?>
 <h3>By <?= strtolower($label) ?></h3><div class="table-wrap"><table class="bill-table"><thead><tr><th><?= $label ?></th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead><tbody>
-<?php foreach ($report[$group] as $id => $totals): ?><tr><td><?= $auditEscape($group === 'categories' ? ($auditCategories[$id] ?? $id) : ($auditAccounts[$id] ?? $id)) ?></td><td><?= formatMoney($totals['income'] / 100) ?></td><td><?= formatMoney($totals['expense'] / 100) ?></td><td><?= formatMoney(($totals['income'] - $totals['expense']) / 100) ?></td></tr><?php endforeach; ?>
+<?php foreach ($report[$group] as $id => $totals): ?><tr><td><?= $auditEscape($group === 'categories' ? ($auditCategoryLabels[$id] ?? $id) : ($auditAccounts[$id] ?? $id)) ?></td><td><?= formatMoney($totals['income'] / 100) ?></td><td><?= formatMoney($totals['expense'] / 100) ?></td><td><?= formatMoney(($totals['income'] - $totals['expense']) / 100) ?></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endforeach; ?>
 <h3>All items</h3><div class="table-wrap"><table class="bill-table"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Account</th><th>Category</th><th>Amount</th></tr></thead><tbody>
-<?php foreach ($audit['items'] as $item): ?><tr><td><?= $auditEscape(($item['date'] ?? '') !== '' ? $item['date'] : 'Not recorded') ?></td><td><?= $auditEscape($item['name']) ?></td><td><?= ucfirst($item['type']) ?></td><td><?= $auditEscape($auditAccounts[$item['account_id']] ?? $item['account_name']) ?></td><td><?= $auditEscape($auditCategories[$item['category']] ?? $item['category']) ?></td><td><?= formatMoney($item['amount_cents'] / 100) ?></td></tr><?php endforeach; ?>
+<?php foreach ($audit['items'] as $item): ?><tr><td><?= $auditEscape(($item['date'] ?? '') !== '' ? $item['date'] : 'Not recorded') ?></td><td><?= $auditEscape($item['name']) ?></td><td><?= ucfirst($item['type']) ?></td><td><?= $auditEscape($auditAccounts[$item['account_id']] ?? $item['account_name']) ?></td><td><?= $auditEscape($auditCategoryLabels[$item['category']] ?? $item['category']) ?></td><td><?= formatMoney($item['amount_cents'] / 100) ?></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endif; ?>
 </section>
 <?php endif; ?>

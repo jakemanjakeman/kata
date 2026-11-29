@@ -17,6 +17,7 @@ eval(str_replace('exit;', 'throw new RuntimeException("redirect");', $functions)
 $start = strpos($source, 'if ($_SERVER[\'REQUEST_METHOD\'] === \'POST\' && $isAuthenticated)');
 $end = strpos($source, '$activeAccounts = activeAccounts($data[\'accounts\']);', $start);
 $handler = str_replace('exit;', 'throw new RuntimeException("redirect");', substr($source, $start, $end - $start));
+$_SESSION['audit_csrf'] = 'settings-test-token';
 $storageFile = tempnam(sys_get_temp_dir(), 'kata-scope-');
 $fixture = [
     'accounts' => [
@@ -105,7 +106,7 @@ try {
     checkScope($annualIncome === 38000.0 && $budgetTotal === 5400.0, 'Annual outlook uses 12 monthly and 26 biweekly payments');
     checkScope(str_contains($html, '$100.00 / month') && str_contains($html, 'id="monthly-total">$450.00') && str_contains($html, 'id="monthly-remaining">$2,716.67'), 'Rendered monthly outlook divides annual buckets and remaining income by 12');
     $config = budgetConfiguration($full, 'personal');
-    $post = ['action' => 'save_budget_config', 'bucket_names' => $config['buckets'], 'category_names' => array_column($config['categories'], 'name', 'id'), 'category_buckets' => array_column($config['categories'], 'bucket', 'id'), 'new_bucket' => 'Long term', 'new_category' => 'School supplies', 'new_category_bucket' => 'child'];
+    $post = ['action' => 'save_budget_config', 'settings_csrf' => 'settings-test-token', 'bucket_names' => $config['buckets'], 'category_names' => array_column($config['categories'], 'name', 'id'), 'category_buckets' => array_column($config['categories'], 'bucket', 'id'), 'new_bucket' => 'Long term', 'new_category' => 'School supplies', 'new_category_bucket' => 'child'];
     $post['category_names']['holidays'] = 'Family holidays';
     $post['category_buckets']['holidays'] = 'child';
     [$error, $full] = runScopePost('personal', $post);
@@ -114,7 +115,12 @@ try {
     checkScope(budgetCategoryOptions($config)['holidays'] === 'Family holidays' && (float)$full['budgets']['personal']['holidays'] === 1200.0, 'Renaming preserves existing budget amount');
     checkScope(count($config['buckets']) === 4 && end($config['categories'])['name'] === 'School supplies', 'Custom buckets and categories persist');
     checkScope(budgetCategoryOptions(budgetConfiguration($full, 'business'))['holidays'] === 'Holidays', 'Category settings are scoped');
+    require_once __DIR__ . '/../app/expenses-audit.php';
     $newId = end($config['categories'])['id'];
+    checkScope(auditCategoryOptions($config)[$newId] === 'School supplies' && auditCategoryOptions($config)['holidays'] === 'Family holidays', 'Audit choices share added and renamed budget categories');
+    $badToken = $post; $badToken['settings_csrf'] = 'wrong';
+    [$error, $unchanged] = runScopePost('personal', $badToken);
+    checkScope($error !== '' && budgetConfiguration($unchanged, 'personal') === $config, 'Invalid CSRF token cannot alter settings');
     [$error, $full] = runScopePost('personal', ['action' => 'save_budget', 'budget_amounts' => [$newId => '250', 'holidays' => '1200']]);
     checkScope($error === '' && (float)$full['budgets']['personal'][$newId] === 250.0, 'New categories accept budget amounts');
     $post['bucket_names'] = $config['buckets'];
@@ -137,7 +143,7 @@ try {
     checkScope(str_contains($html, 'Save Category Settings') && str_contains($html, 'value="child" selected'), 'Settings render saved assignments');
     checkScope(str_contains($html, 'name="delete_categories[]"') && str_contains($html, '$250.00 annual allocation'), 'Deletion controls explain the allocation being removed');
     $settingsPost = static function (array $config): array {
-        return ['action' => 'save_budget_config', 'bucket_names' => $config['buckets'], 'category_names' => array_column($config['categories'], 'name', 'id'), 'category_buckets' => array_column($config['categories'], 'bucket', 'id')];
+        return ['action' => 'save_budget_config', 'settings_csrf' => 'settings-test-token', 'bucket_names' => $config['buckets'], 'category_names' => array_column($config['categories'], 'name', 'id'), 'category_buckets' => array_column($config['categories'], 'bucket', 'id')];
     };
     $post = $settingsPost($config);
     $post['delete_buckets'] = ['child'];
@@ -157,6 +163,7 @@ try {
     [$error, $full] = runScopePost('personal', $post);
     $config = budgetConfiguration($full, 'personal');
     checkScope($error === '' && !isset(budgetCategoryOptions($config)[$newId]) && !isset($full['budgets']['personal'][$newId]), 'Category deletion removes its saved allocation');
+    checkScope(!isset(auditCategoryOptions($config)[$newId]) && auditCategoryOptions($config, [['category'=>$newId]])[$newId] === 'School supplies (deleted)', 'Deleted categories retain their historical audit labels');
     checkScope(!isset($config['buckets']['child']) && (float)$full['budgets']['personal']['holidays'] === 1200.0, 'Moving categories permits bucket deletion and preserves their allocations');
     checkScope((float)$full['budgets']['business']['utilities'] === 900.0 && isset(budgetConfiguration($full, 'business')['buckets']['child']), 'Deletion preserves the other scope');
     $post = $settingsPost($config); $post['delete_categories'] = array_column($config['categories'], 'id');
@@ -164,15 +171,16 @@ try {
     [$error, $full] = runScopePost('personal', $post);
     checkScope($error !== '' && budgetConfiguration($full, 'personal') === $config, 'Last bucket cannot be deleted without replacement');
     unset($post['delete_buckets']);
+    $post['delete_categories'] = array_values(array_diff($post['delete_categories'], ['uncategorized']));
     [$error, $full] = runScopePost('personal', $post);
-    checkScope($error === '' && budgetConfiguration($full, 'personal')['categories'] === [], 'All categories can be deleted without defaults returning');
-    checkScope($full['budgets']['personal'] === ['_period' => 'annual'], 'Deleted allocations are cleared while preserving annual period');
+    checkScope($error === '' && array_column(budgetConfiguration($full, 'personal')['categories'], 'id') === ['uncategorized'], 'Categories can be deleted while retaining the fallback');
+    checkScope(array_keys($full['budgets']['personal']) === ['_period', 'uncategorized'], 'Deleted allocations are cleared while preserving annual period');
     $financeScope = 'personal'; $data = filterFinanceScope($full, 'personal'); $_GET = []; $_POST = [];
     ob_start(); require __DIR__ . '/../app/budget-categories.php'; $html = ob_get_clean();
-    checkScope(str_contains($html, 'No categories yet.'), 'Empty category list provides a creation prompt');
+    checkScope(str_contains($html, 'Default fallback category'), 'Empty category list provides a creation prompt');
     $post = $settingsPost(budgetConfiguration($full, 'personal')); $post['new_category'] = 'Fresh start'; $post['new_category_bucket'] = 'household';
     [$error, $full] = runScopePost('personal', $post);
-    checkScope($error === '' && count(budgetConfiguration($full, 'personal')['categories']) === 1, 'Categories can be created after deleting all categories');
+    checkScope($error === '' && count(budgetConfiguration($full, 'personal')['categories']) === 2, 'Categories can be created after deleting all categories');
 } finally {
     unlink($storageFile);
     ob_end_clean();

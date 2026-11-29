@@ -6,6 +6,19 @@ function auditMonthValid(string $month): bool
     return preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month) === 1;
 }
 
+function auditCategoryOptions(array $config, array $previous = []): array
+{
+    $options = array_column($config['categories'], 'name', 'id');
+    $options += ['uncategorized' => 'Uncategorized'];
+    foreach ($previous as $item) {
+        $id = $item['category'];
+        if (!isset($options[$id])) {
+            $options[$id] = ($config['retired_categories'][$id] ?? ucwords(str_replace('_', ' ', $id))) . ' (deleted)';
+        }
+    }
+    return $options;
+}
+
 function loadExpensesAudits(string $path): array
 {
     if (!is_file($path)) { return []; }

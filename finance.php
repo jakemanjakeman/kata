@@ -103,6 +103,10 @@ function editBudgetConfiguration(array $config, array $post): array
         return $ids;
     };
     $deletedCategories = $deletions($post['delete_categories'] ?? [], array_column($config['categories'], 'id'));
+    if (in_array('uncategorized', $deletedCategories, true)) { throw new InvalidArgumentException('Keep Uncategorized as the fallback category.'); }
+    foreach ($config['categories'] as $category) {
+        if (in_array($category['id'], $deletedCategories, true)) { $config['retired_categories'][$category['id']] = $category['name']; }
+    }
     $deletedBuckets = $deletions($post['delete_buckets'] ?? [], array_keys($config['buckets']));
     $config['categories'] = array_values(array_filter($config['categories'], static fn(array $category): bool => !in_array($category['id'], $deletedCategories, true)));
     foreach ($deletedBuckets as $id) {
@@ -1288,6 +1292,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAuthenticated) {
     $action = (string)($_POST['action'] ?? '');
     if ($action === 'save_budget_config') {
         try {
+            if (!is_string($_POST['settings_csrf'] ?? null) || !hash_equals($_SESSION['audit_csrf'] ?? '', $_POST['settings_csrf'])) { throw new InvalidArgumentException('Your session changed. Reload Settings before saving.'); }
             $config = editBudgetConfiguration(budgetConfiguration($data, $financeScope), $_POST);
             $updatedData = $data;
             $updatedData['budget_config'][$financeScope] = $config;
@@ -1295,7 +1300,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAuthenticated) {
                 unset($updatedData['budgets'][$financeScope][$categoryId]);
             }
             if (saveFinanceData($storageFile, $updatedData)) {
-                header('Location: ' . financeScopeUrl('finance.php?page=budget&categories=1&saved=1'));
+                header('Location: ' . financeScopeUrl('finance.php?page=settings&saved=1'));
                 exit;
             }
             $error = 'Could not save category settings. Check that this folder is writable.';
@@ -2030,10 +2035,7 @@ $isCreditCardView = (string)($_GET['cards'] ?? '') === '1' || $detailAccountId !
 $isIncomeView = (string)($_GET['income'] ?? '') === '1' && !$isCreditCardView;
 $isBillsView = (string)($_GET['bills'] ?? '') === '1' && !$isCreditCardView && !$isIncomeView;
 $moneyPage = (string)($_GET['page'] ?? 'dashboard');
-if ($moneyPage === 'settings') {
-    $moneyPage = 'payment';
-}
-if (!in_array($moneyPage, ['dashboard', 'daily', 'payment', 'payoff', 'accounts', 'budget', 'audit'], true)) {
+if (!in_array($moneyPage, ['dashboard', 'daily', 'payment', 'payoff', 'accounts', 'budget', 'audit', 'settings'], true)) {
     $moneyPage = 'dashboard';
 }
 $isDailyCheckInView = $moneyPage === 'daily' && !$isCreditCardView && !$isIncomeView && !$isBillsView;
@@ -2042,12 +2044,16 @@ $isPayoffView = $moneyPage === 'payoff' && !$isCreditCardView && !$isIncomeView 
 $isAccountsView = $moneyPage === 'accounts' && !$isCreditCardView && !$isIncomeView && !$isBillsView;
 $isAuditView = $moneyPage === 'audit' && !$isCreditCardView && !$isIncomeView && !$isBillsView;
 $isBudgetView = $moneyPage === 'budget' && !$isCreditCardView && !$isIncomeView && !$isBillsView;
-$isMoneyDashboardView = !$isCreditCardView && !$isIncomeView && !$isBillsView && !$isDailyCheckInView && !$isPaymentPlanView && !$isPayoffView && !$isAccountsView && !$isBudgetView && !$isAuditView;
+$isSettingsView = $moneyPage === 'settings' && !$isCreditCardView && !$isIncomeView && !$isBillsView;
+$isMoneyDashboardView = !$isCreditCardView && !$isIncomeView && !$isBillsView && !$isDailyCheckInView && !$isPaymentPlanView && !$isPayoffView && !$isAccountsView && !$isBudgetView && !$isAuditView && !$isSettingsView;
 $pageTitle = 'Money Kata';
 $pageSubtitle = 'Watch the full money picture from your latest tally.';
 if ($isCreditCardView) {
     $pageTitle = 'Credit Cards';
     $pageSubtitle = 'See selected card balances together across the interval you choose.';
+} elseif ($isSettingsView) {
+    $pageTitle = 'Settings';
+    $pageSubtitle = 'Manage categories shared by audits and budget exploration.';
 } elseif ($isBudgetView) {
     $pageTitle = 'Budget';
     $pageSubtitle = 'Plan your annual buckets, then see what to set aside each month.';
@@ -3399,6 +3405,7 @@ foreach ($creditCardAccounts as $creditCardAccount) {
                     <a class="<?= $isAuditView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;page=audit">Expenses Audit</a>
                     <a class="<?= $isBillsView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;bills=1">Bills</a>
                     <a class="<?= $isIncomeView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;income=1">Income</a>
+                    <a class="<?= $isSettingsView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;page=settings">Settings</a>
                     <a class="<?= $isBudgetView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;page=budget">Budget</a>
                     <a class="<?= $isCreditCardView ? 'is-selected' : '' ?>" href="finance.php?finance_scope=<?= $financeScope ?>&amp;cards=1">Credit Cards</a>
                 </div>
@@ -3586,8 +3593,10 @@ foreach ($creditCardAccounts as $creditCardAccount) {
             <?php endif; ?>
                 </div>
             </div>
+        <?php elseif ($isSettingsView): ?>
+            <?php if ($isAuthenticated): require __DIR__ . "/app/budget-categories.php"; else: ?><p class="empty">Unlock Money Kata to manage settings.</p><?php endif; ?>
         <?php elseif ($isBudgetView): ?>
-            <?php require __DIR__ . ((($_GET['categories'] ?? '') === '1') ? '/app/budget-categories.php' : '/app/budget.php'); ?>
+            <?php if (($_GET['categories'] ?? '') === '1' && $isAuthenticated): require __DIR__ . '/app/budget-categories.php'; else: require __DIR__ . '/app/budget.php'; endif; ?>
         <?php elseif ($isIncomeView): ?>
             <p class="detail-nav"><a href="finance.php?finance_scope=<?= $financeScope ?>">Back to Money Kata</a></p>
 

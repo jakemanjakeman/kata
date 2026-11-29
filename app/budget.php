@@ -55,7 +55,7 @@ foreach ($budgetCategories as $category => $label) {
     <?php endforeach; ?>
 </div>
 <div class="budget-pie-tooltip" id="budget-pie-tooltip" role="tooltip" hidden></div>
-<p class="detail-nav"><a href="finance.php?page=budget&amp;categories=1&amp;finance_scope=<?= $financeScope ?>">Configure categories &amp; parent buckets</a></p>
+<p class="detail-nav"><a href="finance.php?page=settings&amp;finance_scope=<?= $financeScope ?>">Manage categories &amp; parent buckets in Settings</a></p>
 <section class="summary-panel" aria-labelledby="budget-summary-title">
     <h2 class="stage-title" id="budget-summary-title"><?= ucfirst($financeScope) ?> Annual Outlook</h2>
     <div class="summary-grid">
