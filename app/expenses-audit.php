@@ -6,6 +6,35 @@ function auditMonthValid(string $month): bool
     return preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month) === 1;
 }
 
+function searchExpensesAudits(array $audits, string $scope, string $query): array
+{
+    $query = trim($query);
+    if ($query === '') { return []; }
+    $matches = [];
+    $months = $audits[$scope] ?? [];
+    krsort($months);
+    foreach ($months as $month => $audit) {
+        foreach ($audit['items'] ?? [] as $index => $item) {
+            if (stripos($item['name'], $query) !== false) {
+                $matches[] = ['month'=>$month, 'index'=>$index, 'item'=>$item, 'revision'=>$audit['revision']];
+            }
+        }
+    }
+    return $matches;
+}
+
+function saveExpensesAuditItem(string $path, string $scope, string $month, int $index, array $row, array $accounts, array $config, string $revision): void
+{
+    $audit = loadExpensesAudits($path)[$scope][$month] ?? null;
+    if (!$audit || !isset($audit['items'][$index]) || $revision !== $audit['revision']) {
+        throw new RuntimeException('This audit changed. Search again before editing the item.');
+    }
+    $items = validateAuditItems([$row], $accounts, auditCategoryOptions($config, [$audit['items'][$index]]), [$audit['items'][$index]], $month);
+    if (count($items) !== 1) { throw new RuntimeException('Enter the item details before saving.'); }
+    $audit['items'][$index] = $items[0];
+    saveExpensesAudit($path, $scope, $month, $audit['items'], $revision);
+}
+
 function auditCategoryOptions(array $config, array $previous = []): array
 {
     $options = array_column($config['categories'], 'name', 'id');

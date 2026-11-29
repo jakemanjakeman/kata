@@ -18,6 +18,18 @@ foreach ($audit['items'] ?? [] as $item) {
     $auditRows[] = $item;
 }
 if (!isset($_SESSION['audit_csrf'])) { $_SESSION['audit_csrf'] = bin2hex(random_bytes(32)); }
+if ($isAuthenticated && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_audit_item') {
+    try {
+        if ($auditError !== '') { throw new RuntimeException($auditError); }
+        if (!is_string($_POST['audit_csrf'] ?? null) || !hash_equals($_SESSION['audit_csrf'], $_POST['audit_csrf'])) { throw new RuntimeException('Your session changed. Reload the page before saving.'); }
+        $index = filter_var($_POST['item_index'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]);
+        if ($index === false || !is_array($_POST['item'] ?? null)) { throw new RuntimeException('Choose a valid audit item.'); }
+        saveExpensesAuditItem($auditPath, $financeScope, $auditMonth, $index, $_POST['item'], $data['accounts'], budgetConfiguration($data, $financeScope), (string)($_POST['audit_revision'] ?? ''));
+        $query = is_string($_POST['audit_search'] ?? null) ? $_POST['audit_search'] : '';
+        header('Location: ' . financeScopeUrl('finance.php?page=audit&month=' . rawurlencode($auditMonth) . '&audit_search=' . rawurlencode($query) . '&item_saved=1') . '#audit-search');
+        exit;
+    } catch (RuntimeException $exception) { $auditError = $exception->getMessage(); }
+}
 if ($isAuthenticated && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'move_audit') {
     try {
         if ($auditError !== '') { throw new RuntimeException($auditError); }

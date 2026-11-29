@@ -59,6 +59,20 @@ try {
     $items[0]['date'] = $dated[0]['date'];
     saveExpensesAudit($path, 'personal', '2026-09', $items, '');
     $old = loadExpensesAudits($path)['personal']['2026-09'];
+    $searchFixture = ['personal'=>['2026-09'=>$old, '2025-01'=>$old], 'business'=>['2026-09'=>$old]];
+    $matches = searchExpensesAudits($searchFixture, 'personal', '  LUNCH ');
+    auditCheck(count($matches) === 4 && $matches[0]['month'] === '2026-09' && $matches[2]['month'] === '2025-01', 'Search is case-insensitive, spans years, and isolates scope');
+    auditCheck(searchExpensesAudits($searchFixture, 'personal', '') === [] && searchExpensesAudits($searchFixture, 'personal', 'missing') === [], 'Empty and unmatched searches return no results');
+    $searchConfig = ['categories'=>[['id'=>'uncategorized','name'=>'Uncategorized']]];
+    saveExpensesAuditItem($path, 'personal', '2026-09', 0, array_merge($row, ['name'=>'Updated lunch','amount'=>'15.25','date'=>'2026-09-30']), $accounts, $searchConfig, $old['revision']);
+    $edited = loadExpensesAudits($path)['personal']['2026-09'];
+    auditCheck($edited['items'][0]['name'] === 'Updated lunch' && $edited['items'][0]['amount_cents'] === 1525 && $edited['items'][1] === $old['items'][1], 'Single-item save preserves neighboring items');
+    auditReject(function () use ($path, $row, $accounts, $searchConfig, $old) { saveExpensesAuditItem($path, 'personal', '2026-09', 0, $row, $accounts, $searchConfig, $old['revision']); });
+    auditReject(function () use ($path, $row, $accounts, $searchConfig, $edited) { saveExpensesAuditItem($path, 'personal', '2026-09', 99, $row, $accounts, $searchConfig, $edited['revision']); });
+    auditReject(function () use ($path, $row, $accounts, $searchConfig, $edited) { saveExpensesAuditItem($path, 'personal', '2026-09', 0, array_merge($row, ['date'=>'2026-10-01']), $accounts, $searchConfig, $edited['revision']); });
+    auditCheck(loadExpensesAudits($path)['personal']['2026-09'] === $edited, 'Rejected edits cannot change stored audits');
+    saveExpensesAudit($path, 'personal', '2026-09', $old['items'], $edited['revision']);
+    $old = loadExpensesAudits($path)['personal']['2026-09'];
     auditCheck($old['items'][0]['date'] === '2026-09-30', 'Dates survive persistence');
     saveExpensesAudit($path, 'business', '2026-09', [], '');
     saveExpensesAudit($path, 'personal', '2026-10', [], '');
@@ -85,6 +99,9 @@ try {
         auditCheck(strpos($html, 'Year-to-date deficit') !== false && strpos($html, '$0.00 income &minus; $10.10 expenses') !== false, 'Year deficit and income/expense totals render in editor and report');
         auditCheck(strpos($html, 'Monthly income and expenses &middot; 2026') !== false && strpos($html, 'stroke-dasharray="7 5"') !== false && strpos($html, 'Sep 2026 Expenses: $10.10') !== false, 'Year chart renders both series and exact point labels');
     }
+    $_GET = ['audit_search'=>'LUNCH'];
+    ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
+    auditCheck(strpos($html, '1 matching item') !== false && strpos($html, 'value="save_audit_item"') !== false && strpos($html, 'name="item[name]"') !== false, 'Search results render inline editing');
     $isAuthenticated = false;
     ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
     auditCheck(strpos($html, 'Lunch') === false && strpos($html, 'Unlock Money Kata') !== false, 'Locked view hides audit details');

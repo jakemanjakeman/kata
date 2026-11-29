@@ -94,6 +94,7 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 <p class="subtitle audit-month-legend">Green: saved audit with items. Grey: no items. Outlined: selected month.</p>
 <?php if ($auditError !== ''): ?><p class="error" role="alert"><?= $auditEscape($auditError) ?></p><?php endif; ?>
 <?php if (isset($_GET['saved']) && $auditError === ''): ?><p class="notice" role="status">Audit saved.</p><?php endif; ?>
+<?php require __DIR__ . '/expenses-audit-search.php'; ?>
 <?php if ($auditEditing): ?>
 <section class="panel">
 <h2 class="stage-title"><?= $audit ? 'Edit' : 'New' ?> audit &middot; <?= $auditEscape(date('F Y', strtotime($auditMonth . '-01'))) ?></h2>
