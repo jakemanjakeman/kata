@@ -28,6 +28,9 @@ function filterFinanceScope(array $data, string $scope): array
 // and all historical balances, including balances for dropped accounts.
 function mergeFinanceScope(array $full, array $visible, string $scope): array
 {
+    if (isset($visible['vacation_plans'][$scope])) {
+        $full['vacation_plans'][$scope] = $visible['vacation_plans'][$scope];
+    }
     if (isset($visible['budget_config'][$scope])) {
         $full['budget_config'][$scope] = $visible['budget_config'][$scope];
     }

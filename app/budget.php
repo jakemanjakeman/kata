@@ -15,6 +15,11 @@ foreach ($budgetCategories as $category => $label) {
 }
 ?>
 <style>
+    .vacation-planner { margin: 20px 0; padding: 18px; border: 1px solid var(--line); border-radius: 8px; }
+    .vacation-planner h4 { font-size: 20px; margin: 0 0 10px; }
+    .vacation-card { min-width: 0; margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+    .vacation-card label { display: flex; flex-direction: column; gap: 6px; }
+    .vacation-card input { width: 100%; box-sizing: border-box; }
     .budget-pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .budget-pie-card { text-align: center; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
     .budget-pie-card h2 { font-size: 18px; margin: 0 0 4px; }
@@ -99,6 +104,7 @@ foreach ($budgetCategories as $category => $label) {
                 </div>
             <?php endforeach; ?>
         </div>
+        <?php if (in_array('vacations', array_column($bucketCategories, 'id'), true)): require __DIR__ . '/vacation-planner.php'; endif; ?>
         </section>
         <?php endforeach; ?>
         <p id="budget-status" role="status" aria-live="polite"></p>
@@ -121,6 +127,42 @@ foreach ($budgetCategories as $category => $label) {
     const inputs = [...form.querySelectorAll('[data-budget-amount]')];
     const income = <?= json_encode($annualIncome) ?>;
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
+    const vacationList = document.getElementById('vacation-list');
+    const vacationAmount = document.getElementById('budget-vacations');
+    let nextTrip = vacationList ? vacationList.children.length : 0;
+    function updateVacations() {
+        if (!vacationList) return;
+        let total = Math.round((Number(document.getElementById('vacation-extra').value) || 0) * 100);
+        vacationList.querySelectorAll('[data-vacation]').forEach(card => {
+            const value = field => Math.max(0, Number(card.querySelector(`[data-trip-field="${field}"]`).value) || 0);
+            const cost = value('nights') * Math.round(value('hotel') * 100) + value('days') * Math.round(value('food') * 100) + Math.round(value('travel') * 100) + Math.round(value('other') * 100);
+            card.querySelector('[data-trip-total]').textContent = money.format(cost / 100);
+            total += cost;
+        });
+        vacationAmount.value = (total / 100).toFixed(2);
+        vacationAmount.readOnly = true;
+        document.getElementById('vacation-empty').hidden = vacationList.children.length > 0;
+        document.getElementById('add-vacation').disabled = vacationList.children.length >= 30;
+        document.getElementById('vacation-summary').textContent = 'Total vacation budget: ' + money.format(total / 100) + ' / year';
+    }
+    if (vacationList) {
+        document.getElementById('add-vacation').addEventListener('click', () => {
+            const template = document.getElementById('vacation-template');
+            const fragment = template.content.cloneNode(true);
+            fragment.querySelectorAll('[name]').forEach(input => { input.name = input.name.replace('__KEY__', nextTrip); });
+            nextTrip++;
+            vacationList.appendChild(fragment);
+            updateBudget(true);
+            vacationList.lastElementChild.querySelector('input').focus();
+        });
+        vacationList.addEventListener('click', event => {
+            const button = event.target.closest('[data-remove-trip]');
+            if (!button) return;
+            button.closest('[data-vacation]').remove();
+            updateBudget(true);
+            document.getElementById('add-vacation').focus();
+        });
+    }
     const tooltip = document.getElementById('budget-pie-tooltip');
     function showSlice(event, slice, text) {
         tooltip.textContent = text;
@@ -170,6 +212,7 @@ foreach ($budgetCategories as $category => $label) {
         pie.style.background = total > 0 ? 'transparent' : '#cbd5e1';
     }
     function updateBudget(edited = false) {
+        updateVacations();
         hideTooltip();
         const total = inputs.reduce((sum, input) => sum + Math.round((Number(input.value) || 0) * 100), 0) / 100;
         const remaining = Math.round((income - total) * 100) / 100;

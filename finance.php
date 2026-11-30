@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 require_once __DIR__ . '/app/finance-scope.php';
+require_once __DIR__ . '/app/vacations.php';
 $requestedScope = $_POST['finance_scope'] ?? $_GET['finance_scope'] ?? $_SESSION['finance_scope'] ?? 'personal';
 $financeScope = in_array($requestedScope, ['personal', 'business'], true) ? $requestedScope : 'personal';
 $_SESSION['finance_scope'] = $financeScope;
@@ -337,6 +338,7 @@ function loadFinanceData(string $storageFile): array
     }
 
     $data['budget_config'] = is_array($decoded['budget_config'] ?? null) ? $decoded['budget_config'] : [];
+    $data['vacation_plans'] = is_array($decoded['vacation_plans'] ?? null) ? $decoded['vacation_plans'] : [];
     $data['budgets'] = is_array($decoded['budgets'] ?? null) ? $decoded['budgets'] : [];
     foreach ($data['budgets'] as &$budget) {
         if (!is_array($budget)) {
@@ -1310,6 +1312,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAuthenticated) {
     }
     if ($action === 'save_budget') {
         $amounts = ['_period' => 'annual'];
+        $vacationPlan = null;
+        if (isset($_POST['vacation_extra']) && isset(budgetCategoryOptions(budgetConfiguration($data, $financeScope))['vacations'])) {
+            try { $vacationPlan = parseVacationPlan($_POST); }
+            catch (InvalidArgumentException $exception) { $error = $exception->getMessage(); }
+        }
         foreach (budgetCategoryOptions(budgetConfiguration($data, $financeScope)) as $category => $label) {
             $value = $_POST['budget_amounts'][$category] ?? '';
             if (!is_string($value) || ($value !== '' && preg_match('/^\d{1,11}(?:\.\d{1,2})?$/D', $value) !== 1)) {
@@ -1319,6 +1326,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAuthenticated) {
             $amounts[$category] = $value === '' ? 0.0 : (float)$value;
         }
         if ($error === '') {
+            if ($vacationPlan !== null) {
+                $data['vacation_plans'][$financeScope] = $vacationPlan;
+                $amounts['vacations'] = $vacationPlan['total'];
+            }
             $data['budgets'][$financeScope] = $amounts;
             if (saveFinanceData($storageFile, $data)) {
                 header('Location: ' . financeScopeUrl('finance.php?page=budget&saved=1'));
