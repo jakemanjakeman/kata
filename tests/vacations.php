@@ -6,11 +6,12 @@ function checkVacation(bool $ok, string $message): void {
     if (!$ok) { throw new RuntimeException($message); }
 }
 $post = ['vacations_complete' => '1', 'vacation_extra' => '200', 'vacation_trips' => [
-    ['name' => 'Beach', 'days' => '5', 'nights' => '4', 'hotel' => '150.25', 'food' => '60', 'travel' => '400', 'other' => '100'],
+    ['name' => 'Beach', 'days' => '5', 'nights' => '4', 'hotel' => '150.25', 'food' => '60', 'travel' => '400', 'tickets' => '125.50', 'other' => '100'],
     ['name' => 'Day trip', 'days' => '1', 'nights' => '0', 'hotel' => '0', 'food' => '25', 'travel' => '10', 'other' => '0'],
 ]];
 $plan = parseVacationPlan($post);
-checkVacation($plan['total'] === 1636.0, 'Trip costs plus extra must roll up exactly once.');
+checkVacation($plan['total'] === 1761.5, 'Trip costs including tickets plus extra must roll up exactly once.');
+checkVacation($plan['trips'][1]['tickets'] === 0.0, 'Existing trips without tickets must default to zero.');
 checkVacation(parseVacationPlan(['vacations_complete' => '1', 'vacation_extra' => '200'])['total'] === 200.0, 'Removing all trips retains only extra budget.');
 foreach (['name' => '', 'days' => '0', 'nights' => '-1', 'hotel' => '1.001', 'food' => [], 'travel' => '1e5'] as $field => $value) {
     $invalid = $post;
@@ -34,7 +35,8 @@ try {
     file_put_contents($storageFile, json_encode($vacationFixture));
     [$error, $saved] = runScopePost('personal', $vacationPost + ['action' => 'save_budget', 'budget_amounts' => ['vacations' => '999']]);
     checkVacation($error === '', 'Vacation budget must save.');
-    checkVacation((float)$saved['budgets']['personal']['vacations'] === 1636.0, 'Server must recompute category total.');
+    checkVacation((float)$saved['budgets']['personal']['vacations'] === 1761.5, 'Server must recompute category total including tickets.');
+    checkVacation((float)$saved['vacation_plans']['personal']['trips'][0]['tickets'] === 125.5, 'Tickets must survive reload.');
     checkVacation($saved['vacation_plans']['personal']['trips'][0]['name'] === 'Beach', 'Trips must survive reload.');
     checkVacation($saved['vacation_plans']['business']['extra'] === 50, 'Other scope must survive save.');
     [$error, $saved] = runScopePost('personal', ['action' => 'save_budget', 'vacation_extra' => '200', 'vacations_complete' => '1']);

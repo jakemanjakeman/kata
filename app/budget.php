@@ -135,7 +135,7 @@ foreach ($budgetCategories as $category => $label) {
         let total = Math.round((Number(document.getElementById('vacation-extra').value) || 0) * 100);
         vacationList.querySelectorAll('[data-vacation]').forEach(card => {
             const value = field => Math.max(0, Number(card.querySelector(`[data-trip-field="${field}"]`).value) || 0);
-            const cost = value('nights') * Math.round(value('hotel') * 100) + value('days') * Math.round(value('food') * 100) + Math.round(value('travel') * 100) + Math.round(value('other') * 100);
+            const cost = value('nights') * Math.round(value('hotel') * 100) + value('days') * Math.round(value('food') * 100) + Math.round(value('travel') * 100) + Math.round(value('tickets') * 100) + Math.round(value('other') * 100);
             card.querySelector('[data-trip-total]').textContent = money.format(cost / 100);
             total += cost;
         });

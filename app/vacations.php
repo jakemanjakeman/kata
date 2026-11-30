@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function vacationPlanTotal(array $trip): float
 {
-    return round($trip['nights'] * $trip['hotel'] + $trip['days'] * $trip['food'] + $trip['travel'] + $trip['other'], 2);
+    return round($trip['nights'] * $trip['hotel'] + $trip['days'] * $trip['food'] + $trip['travel'] + ($trip['tickets'] ?? 0) + $trip['other'], 2);
 }
 
 function parseVacationPlan(array $post): array
@@ -33,7 +33,7 @@ function parseVacationPlan(array $post): array
             }
             $clean[$field] = (int)$value;
         }
-        foreach (['hotel', 'food', 'travel', 'other'] as $field) { $clean[$field] = $money($trip[$field] ?? ''); }
+        foreach (['hotel', 'food', 'travel', 'tickets', 'other'] as $field) { $clean[$field] = $money($trip[$field] ?? ''); }
         $trips[] = $clean;
     }
     $extra = $money($post['vacation_extra'] ?? '');
