@@ -9,9 +9,9 @@ $renderTrip = static function ($key, array $trip) use ($escapeTrip): void {
 <fieldset class="vacation-card" data-vacation>
     <legend>Vacation</legend>
     <div class="summary-grid">
-        <label>Trip name <input name="vacation_trips[<?= $key ?>][name]" value="<?= $escapeTrip($trip['name'] ?? '') ?>" maxlength="120" required placeholder="Summer at the beach"></label>
+        <label class="visible-label">Trip name <input type="text" name="vacation_trips[<?= $key ?>][name]" value="<?= $escapeTrip($trip['name'] ?? '') ?>" maxlength="120" required placeholder="Summer at the beach"></label>
         <?php foreach (['days' => 'Days', 'nights' => 'Hotel nights', 'hotel' => 'Hotel ($ / night)', 'food' => 'Food ($ / day, whole trip party)', 'travel' => 'Travel ($ total)', 'other' => 'Activities & other ($ total)'] as $field => $label): ?>
-        <label><?= $label ?><input type="number" name="vacation_trips[<?= $key ?>][<?= $field ?>]" data-trip-field="<?= $field ?>" min="<?= $field === 'days' ? 1 : 0 ?>" max="<?= in_array($field, ['days', 'nights'], true) ? 366 : '99999999.99' ?>" step="<?= in_array($field, ['days', 'nights'], true) ? 1 : '0.01' ?>" value="<?= $escapeTrip($trip[$field] ?? ($field === 'days' ? 1 : 0)) ?>" required></label>
+        <label class="visible-label"><?= $label ?><input type="number" name="vacation_trips[<?= $key ?>][<?= $field ?>]" data-trip-field="<?= $field ?>" min="<?= $field === 'days' ? 1 : 0 ?>" max="<?= in_array($field, ['days', 'nights'], true) ? 366 : '99999999.99' ?>" step="<?= in_array($field, ['days', 'nights'], true) ? 1 : '0.01' ?>" value="<?= $escapeTrip($trip[$field] ?? ($field === 'days' ? 1 : 0)) ?>" required></label>
         <?php endforeach; ?>
     </div>
     <p>Estimated trip cost: <strong data-trip-total></strong></p>
@@ -21,7 +21,7 @@ $renderTrip = static function ($key, array $trip) use ($escapeTrip): void {
 <section class="vacation-planner" aria-labelledby="vacation-title">
     <h4 id="vacation-title">Your vacations</h4>
     <p>Give this year's trips a plan. Hotel nights × nightly rate + days × daily food + travel + other costs all roll into Travel/Vacation above.</p>
-    <label>Additional vacation budget ($ / year)
+    <label class="visible-label">Additional vacation budget ($ / year)
         <input id="vacation-extra" name="vacation_extra" type="number" min="0" max="99999999.99" step="0.01" value="<?= $escapeTrip($extra) ?>">
     </label>
     <p>Includes your existing allocation until you move it into trips. Reduce this amount as you break that budget into vacations.</p>
