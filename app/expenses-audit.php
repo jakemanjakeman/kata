@@ -6,16 +6,17 @@ function auditMonthValid(string $month): bool
     return preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month) === 1;
 }
 
-function searchExpensesAudits(array $audits, string $scope, string $query): array
+function searchExpensesAudits(array $audits, string $scope, string $query, string $category = ''): array
 {
     $query = trim($query);
-    if ($query === '') { return []; }
+    if ($query === '' && $category === '') { return []; }
     $matches = [];
     $months = $audits[$scope] ?? [];
     krsort($months);
     foreach ($months as $month => $audit) {
         foreach ($audit['items'] ?? [] as $index => $item) {
-            if (stripos($item['name'], $query) !== false) {
+            if (($query === '' || stripos($item['name'], $query) !== false)
+                && ($category === '' || $item['category'] === $category)) {
                 $matches[] = ['month'=>$month, 'index'=>$index, 'item'=>$item, 'revision'=>$audit['revision']];
             }
         }

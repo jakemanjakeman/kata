@@ -26,7 +26,8 @@ if ($isAuthenticated && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action
         if (!is_array($selection) || !is_string($_POST['category'] ?? null)) { throw new RuntimeException('Select search results and a category before saving.'); }
         saveExpensesAuditCategories($auditPath, $financeScope, $selection, $_POST['category'], budgetConfiguration($data, $financeScope));
         $query = is_string($_POST['audit_search'] ?? null) ? $_POST['audit_search'] : '';
-        header('Location: ' . financeScopeUrl('finance.php?page=audit&month=' . rawurlencode($auditMonth) . '&audit_search=' . rawurlencode($query) . '&categories_saved=1') . '#audit-search');
+        $categoryFilter = is_string($_POST['audit_category'] ?? null) ? $_POST['audit_category'] : '';
+        header('Location: ' . financeScopeUrl('finance.php?page=audit&month=' . rawurlencode($auditMonth) . '&audit_category=' . rawurlencode($categoryFilter) . '&audit_search=' . rawurlencode($query) . '&categories_saved=1') . '#audit-search');
         exit;
     } catch (RuntimeException $exception) { $auditError = $exception->getMessage(); }
 }
@@ -38,7 +39,8 @@ if ($isAuthenticated && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action
         if ($index === false || !is_array($_POST['item'] ?? null)) { throw new RuntimeException('Choose a valid audit item.'); }
         saveExpensesAuditItem($auditPath, $financeScope, $auditMonth, $index, $_POST['item'], $data['accounts'], budgetConfiguration($data, $financeScope), (string)($_POST['audit_revision'] ?? ''));
         $query = is_string($_POST['audit_search'] ?? null) ? $_POST['audit_search'] : '';
-        header('Location: ' . financeScopeUrl('finance.php?page=audit&month=' . rawurlencode($auditMonth) . '&audit_search=' . rawurlencode($query) . '&item_saved=1') . '#audit-search');
+        $categoryFilter = is_string($_POST['audit_category'] ?? null) ? $_POST['audit_category'] : '';
+        header('Location: ' . financeScopeUrl('finance.php?page=audit&month=' . rawurlencode($auditMonth) . '&audit_category=' . rawurlencode($categoryFilter) . '&audit_search=' . rawurlencode($query) . '&item_saved=1') . '#audit-search');
         exit;
     } catch (RuntimeException $exception) { $auditError = $exception->getMessage(); }
 }

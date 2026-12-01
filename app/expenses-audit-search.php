@@ -2,7 +2,16 @@
 (static function () use ($audits, $financeScope, $auditMonth, $auditEscape, $data, $auditCategoryConfig, $auditError): void {
     $query = $_POST['audit_search'] ?? $_GET['audit_search'] ?? '';
     $query = is_string($query) ? trim($query) : '';
-    $matches = searchExpensesAudits($audits, $financeScope, $query);
+    $categoryFilter = $_POST['audit_category'] ?? $_GET['audit_category'] ?? '';
+    $categoryFilter = is_string($categoryFilter) ? $categoryFilter : '';
+    $filterCategories = auditCategoryOptions($auditCategoryConfig);
+    foreach ($audits[$financeScope] ?? [] as $savedAudit) {
+        $filterCategories += auditCategoryOptions($auditCategoryConfig, $savedAudit['items'] ?? []);
+    }
+    if ($categoryFilter !== '' && !isset($filterCategories[$categoryFilter])) {
+        $filterCategories[$categoryFilter] = 'Previously selected category';
+    }
+    $matches = searchExpensesAudits($audits, $financeScope, $query, $categoryFilter);
     $bulkFailed = $auditError !== '' && ($_POST['action'] ?? '') === 'save_audit_categories';
     $previousSelection = [];
     if ($bulkFailed && is_string($_POST['audit_selection'] ?? null)) {
@@ -16,15 +25,16 @@
 ?>
 <section class="panel" id="audit-search" aria-labelledby="audit-search-title">
 <h2 class="stage-title" id="audit-search-title">Search audit items</h2>
-<p>Search descriptions across all saved <?= $financeScope ?> audits, including other years.</p>
+<p>Search descriptions or choose a category across all saved <?= $financeScope ?> audits, including other years. Leave the keyword blank to view every item in a category.</p>
 <form method="get" class="audit-toolbar">
 <input type="hidden" name="page" value="audit"><input type="hidden" name="finance_scope" value="<?= $financeScope ?>"><input type="hidden" name="month" value="<?= $auditEscape($auditMonth) ?>">
-<div><label for="audit-search-query">Description keyword</label><input type="search" id="audit-search-query" name="audit_search" value="<?= $auditEscape($query) ?>" placeholder="e.g. groceries" required></div>
-<button type="submit">Search</button>
-<?php if ($query !== ''): ?><a href="<?= $auditEscape(financeScopeUrl('finance.php?page=audit&month=' . $auditMonth)) ?>#audit-search">Clear</a><?php endif; ?>
+<div><label for="audit-search-query">Description keyword (optional)</label><input type="search" id="audit-search-query" name="audit_search" value="<?= $auditEscape($query) ?>" placeholder="e.g. groceries"></div>
+<div><label for="audit-category-filter">Category</label><select id="audit-category-filter" name="audit_category"><option value="">All categories</option><?php foreach ($filterCategories as $id => $name): ?><option value="<?= $auditEscape($id) ?>" <?= $categoryFilter === (string)$id ? 'selected' : '' ?>><?= $auditEscape($name) ?></option><?php endforeach; ?></select></div>
+<button type="submit">Show items</button>
+<?php if ($query !== '' || $categoryFilter !== ''): ?><a href="<?= $auditEscape(financeScopeUrl('finance.php?page=audit&month=' . $auditMonth)) ?>#audit-search">Clear</a><?php endif; ?>
 </form>
 <?php if (isset($_GET['item_saved']) && $auditError === ''): ?><p class="notice" role="status">Item saved. Search results and audit totals have been updated.</p><?php endif; ?>
-<?php if ($query !== ''): ?>
+<?php if ($query !== '' || $categoryFilter !== ''): ?>
 <p role="status"><?= count($matches) ?> matching item<?= count($matches) === 1 ? '' : 's' ?>.</p>
 <?php if (isset($_GET['categories_saved']) && $auditError === ''): ?><p class="notice" role="status">Categories updated for the selected items.</p><?php endif; ?>
 <?php if ($matches !== []): ?><div class="audit-toolbar"><button type="button" id="audit-select-all">Select all results</button><button type="button" class="secondary-button" id="audit-select-none">Uncheck all</button><span id="audit-selected-count" role="status"></span></div><?php endif; ?>
@@ -42,6 +52,7 @@
 <div><strong><?= $auditEscape($item['name']) ?></strong><p><?= $auditEscape(($item['date'] ?? '') ?: $match['month'] . ' (undated)') ?> &middot; <?= ucfirst($item['type']) ?> &middot; <?= $auditEscape(formatMoney($item['amount_cents'] / 100)) ?> &middot; <?= $auditEscape($item['account_name']) ?></p></div>
 <details <?= $failed ? 'open' : '' ?>><summary class="secondary-button" aria-label="Edit <?= $auditEscape($item['name']) ?>">Edit</summary>
 <form method="post" action="<?= $auditEscape(financeScopeUrl('finance.php?page=audit')) ?>#audit-search">
+<input type="hidden" name="audit_category" value="<?= $auditEscape($categoryFilter) ?>">
 <input type="hidden" name="action" value="save_audit_item"><input type="hidden" name="finance_scope" value="<?= $financeScope ?>"><input type="hidden" name="audit_month" value="<?= $match['month'] ?>"><input type="hidden" name="item_index" value="<?= $match['index'] ?>"><input type="hidden" name="audit_revision" value="<?= $auditEscape($failed ? ($_POST['audit_revision'] ?? '') : $match['revision']) ?>"><input type="hidden" name="audit_csrf" value="<?= $auditEscape($_SESSION['audit_csrf']) ?>"><input type="hidden" name="audit_search" value="<?= $auditEscape($query) ?>">
 <div class="audit-item">
 <label>Description<input name="item[name]" maxlength="240" value="<?= $value('name') ?>" required></label>
@@ -56,6 +67,7 @@
 <?php endforeach; ?>
 <?php if ($matches !== []): ?>
 <form method="post" id="audit-bulk-category" class="audit-toolbar" action="<?= $auditEscape(financeScopeUrl('finance.php?page=audit')) ?>#audit-search">
+<input type="hidden" name="audit_category" value="<?= $auditEscape($categoryFilter) ?>">
 <input type="hidden" name="action" value="save_audit_categories"><input type="hidden" name="finance_scope" value="<?= $financeScope ?>">
 <input type="hidden" name="audit_month" value="<?= $auditEscape($auditMonth) ?>"><input type="hidden" name="audit_search" value="<?= $auditEscape($query) ?>"><input type="hidden" name="audit_csrf" value="<?= $auditEscape($_SESSION['audit_csrf']) ?>"><input type="hidden" name="audit_selection" id="audit-selection">
 <div><label for="audit-new-category">New category for selected items</label><select name="category" id="audit-new-category" required><option value="">Choose category</option><?php foreach (auditCategoryOptions($auditCategoryConfig) as $id => $name): ?><option value="<?= $auditEscape($id) ?>"><?= $auditEscape($name) ?></option><?php endforeach; ?></select></div>
