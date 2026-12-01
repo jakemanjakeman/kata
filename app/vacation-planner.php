@@ -20,7 +20,7 @@ $renderTrip = static function ($key, array $trip) use ($escapeTrip): void {
 <?php }; ?>
 <section class="vacation-planner" aria-labelledby="vacation-title">
     <h4 id="vacation-title">Your vacations</h4>
-    <p>Give this year's trips a plan. Hotel nights × nightly rate + days × daily food + travel + tickets + other costs all roll into Travel/Vacation above.</p>
+    <p>Additional vacation budget plus your custom trip costs make up the vacation slice in this parent bucket&apos;s pie chart. Each trip includes hotel nights &times; nightly rate + days &times; daily food + travel + tickets + other costs.</p>
     <label class="visible-label">Additional vacation budget ($ / year)
         <input id="vacation-extra" name="vacation_extra" type="number" min="0" max="99999999.99" step="0.01" value="<?= $escapeTrip($extra) ?>">
     </label>

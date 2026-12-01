@@ -3,6 +3,10 @@ declare(strict_types=1);
 $budgetConfig = budgetConfiguration($data, $financeScope);
 $budgetCategories = budgetCategoryOptions($budgetConfig);
 $budgetAmounts = $data['budgets'][$financeScope] ?? [];
+if (isset($budgetCategories['vacations'], $data['vacation_plans'][$financeScope])) {
+    $vacationPlan = $data['vacation_plans'][$financeScope];
+    $budgetAmounts['vacations'] = round((float)($vacationPlan['extra'] ?? 0) + array_sum(array_map('vacationPlanTotal', $vacationPlan['trips'] ?? [])), 2);
+}
 $annualIncome = 0.0;
 foreach ($data['incomes'] as $income) {
     $annualIncome += (float)$income['amount'] * ($income['cadence'] === 'biweekly' ? 26 : 12);
@@ -97,11 +101,15 @@ foreach ($budgetCategories as $category => $label) {
                 $value = $error !== '' ? ($_POST['budget_amounts'][$category] ?? '') : ($budgetAmounts[$category] ?? '');
                 $value = is_scalar($value) ? (string)$value : '';
                 ?>
+                <?php if ($category === 'vacations'): ?>
+                    <input id="budget-vacations" name="budget_amounts[vacations]" type="hidden" value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>" data-budget-amount data-budget-label="<?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>">
+                <?php else: ?>
                 <div class="account-input">
                     <label for="budget-<?= $category ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?> ($ / year)</label>
                     <input id="budget-<?= $category ?>" name="budget_amounts[<?= $category ?>]" type="number" min="0" max="99999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>" data-budget-amount aria-describedby="monthly-<?= $category ?>">
                     <p id="monthly-<?= $category ?>" data-monthly-amount><?= formatMoney(is_numeric($value) ? (float)$value / 12 : 0.0) ?> / month</p>
                 </div>
+                <?php endif; ?>
             <?php endforeach; ?>
         </div>
         <?php if (in_array('vacations', array_column($bucketCategories, 'id'), true)): require __DIR__ . '/vacation-planner.php'; endif; ?>
@@ -140,7 +148,6 @@ foreach ($budgetCategories as $category => $label) {
             total += cost;
         });
         vacationAmount.value = (total / 100).toFixed(2);
-        vacationAmount.readOnly = true;
         document.getElementById('vacation-empty').hidden = vacationList.children.length > 0;
         document.getElementById('add-vacation').disabled = vacationList.children.length >= 30;
         document.getElementById('vacation-summary').textContent = 'Total vacation budget: ' + money.format(total / 100) + ' / year';
@@ -197,7 +204,7 @@ foreach ($budgetCategories as $category => $label) {
             slice.setAttribute('fill', `hsl(${(index * 137 + 215) % 360} 65% 52%)`);
             slice.setAttribute('class', 'budget-pie-slice');
             slice.setAttribute('tabindex', '0');
-            const label = fields[index].labels[0].textContent.replace(/ \(\$ \/ year\)$/, '');
+            const label = fields[index].dataset.budgetLabel ?? fields[index].labels[0].textContent.replace(/ \(\$ \/ year\)$/, '');
             const text = label + ': ' + money.format(value / 100) + ' / year';
             slice.setAttribute('aria-label', text);
             slice.setAttribute('aria-describedby', 'budget-pie-tooltip');
@@ -229,6 +236,7 @@ foreach ($budgetCategories as $category => $label) {
             bucket.querySelector('[data-bucket-total]').textContent = money.format(amount) + ' / year · ' + money.format(amount / 12) + ' / month · ' + share.toFixed(1) + '% of budget';
         });
         inputs.forEach(input => {
+            if (input.type === 'hidden') return;
             input.parentElement.querySelector('[data-monthly-amount]').textContent = money.format((Number(input.value) || 0) / 12) + ' / month';
         });
         document.getElementById('budget-total').textContent = money.format(total);

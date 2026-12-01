@@ -39,6 +39,16 @@ try {
     checkVacation((float)$saved['vacation_plans']['personal']['trips'][0]['tickets'] === 125.5, 'Tickets must survive reload.');
     checkVacation($saved['vacation_plans']['personal']['trips'][0]['name'] === 'Beach', 'Trips must survive reload.');
     checkVacation($saved['vacation_plans']['business']['extra'] === 50, 'Other scope must survive save.');
+    $data = $saved;
+    $data['incomes'] = [];
+    $data['budgets']['personal']['vacations'] = 999;
+    $financeScope = 'personal';
+    $error = '';
+    $_GET = [];
+    ob_start(); require __DIR__ . '/../app/budget.php'; $budgetHtml = ob_get_clean();
+    checkVacation(strpos($budgetHtml, 'id="budget-vacations" name="budget_amounts[vacations]" type="hidden" value="1761.5"') !== false, 'Budget chart source is derived from trips plus extra even when the stored category total is stale.');
+    checkVacation(strpos($budgetHtml, '<label for="budget-vacations">') === false && strpos($budgetHtml, 'Additional vacation budget ($ / year)') !== false && strpos($budgetHtml, 'value="Beach"') !== false, 'Vacation editing uses only additional budget and custom trips, with no duplicate category amount field.');
+    checkVacation(isset(budgetCategoryOptions(budgetConfiguration($data, 'personal'))['vacations']), 'Vacation category remains available for audit tagging.');
     [$error, $saved] = runScopePost('personal', ['action' => 'save_budget', 'vacation_extra' => '200', 'vacations_complete' => '1']);
     checkVacation($error === '' && $saved['vacation_plans']['personal']['trips'] === [] && (float)$saved['budgets']['personal']['vacations'] === 200.0, 'Removing all trips must persist and update the category.');
 } finally { unlink($storageFile); ob_end_clean(); }
