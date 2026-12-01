@@ -35,6 +35,48 @@ function saveExpensesAuditItem(string $path, string $scope, string $month, int $
     saveExpensesAudit($path, $scope, $month, $audit['items'], $revision);
 }
 
+function saveExpensesAuditCategories(string $path, string $scope, array $selection, string $category, array $config): void
+{
+    if (!in_array($scope, ['personal', 'business'], true) || !isset(auditCategoryOptions($config)[$category])) {
+        throw new RuntimeException('Choose a current category.');
+    }
+    if ($selection === []) { throw new RuntimeException('Select at least one search result.'); }
+    $lock = fopen($path . '.lock', 'c');
+    if (!$lock) { throw new RuntimeException('Could not lock audits for saving.'); }
+    $temporary = null;
+    try {
+        if (!flock($lock, LOCK_EX)) { throw new RuntimeException('Could not lock audits for saving.'); }
+        $all = loadExpensesAudits($path);
+        $months = [];
+        foreach ($selection as $selected) {
+            if (!is_array($selected) || !is_string($selected['month'] ?? null) || !auditMonthValid($selected['month'])
+                || !is_int($selected['index'] ?? null) || $selected['index'] < 0 || !is_string($selected['revision'] ?? null)) {
+                throw new RuntimeException('Invalid selection. Search again before saving.');
+            }
+            $month = $selected['month'];
+            $index = $selected['index'];
+            if (!isset($all[$scope][$month]['items'][$index]) || $all[$scope][$month]['revision'] !== $selected['revision']) {
+                throw new RuntimeException('A selected audit changed. Search again before saving. No categories were changed.');
+            }
+            $all[$scope][$month]['items'][$index]['category'] = $category;
+            $months[$month] = true;
+        }
+        foreach ($months as $month => $_) {
+            $all[$scope][$month]['revision'] = bin2hex(random_bytes(16));
+            $all[$scope][$month]['updated_at'] = date(DATE_ATOM);
+        }
+        $json = json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $temporary = tempnam(dirname($path), 'audit-');
+        if ($json === false || $temporary === false || file_put_contents($temporary, $json) === false || !rename($temporary, $path)) {
+            throw new RuntimeException('Could not save the audit. Check that the data folder is writable.');
+        }
+    } finally {
+        if (is_string($temporary) && is_file($temporary)) { unlink($temporary); }
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
 function auditCategoryOptions(array $config, array $previous = []): array
 {
     $options = array_column($config['categories'], 'name', 'id');

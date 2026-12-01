@@ -59,6 +59,26 @@ try {
     $items[0]['date'] = $dated[0]['date'];
     saveExpensesAudit($path, 'personal', '2026-09', $items, '');
     $old = loadExpensesAudits($path)['personal']['2026-09'];
+    $bulkPath = $path . '.bulk';
+    try {
+        $fixture = ['personal'=>['2026-09'=>$old, '2025-01'=>$old], 'business'=>['2026-09'=>$old]];
+        file_put_contents($bulkPath, json_encode($fixture));
+        $selection = [['month'=>'2026-09','index'=>0,'revision'=>$old['revision']], ['month'=>'2025-01','index'=>1,'revision'=>$old['revision']]];
+        $config = ['categories'=>[['id'=>'food','name'=>'Food']]];
+        foreach ([[], [['month'=>'2026-09','index'=>99,'revision'=>$old['revision']]], [$selection[0], array_merge($selection[1], ['revision'=>'stale'])]] as $invalid) {
+            auditReject(function () use ($bulkPath, $invalid, $config) { saveExpensesAuditCategories($bulkPath, 'personal', $invalid, 'food', $config); });
+            auditCheck(loadExpensesAudits($bulkPath) === $fixture, 'Rejected bulk updates leave every month unchanged');
+        }
+        auditReject(function () use ($bulkPath, $selection, $config) { saveExpensesAuditCategories($bulkPath, 'personal', $selection, 'missing', $config); });
+        saveExpensesAuditCategories($bulkPath, 'personal', $selection, 'food', $config);
+        $bulk = loadExpensesAudits($bulkPath);
+        auditCheck($bulk['personal']['2026-09']['items'][0] === array_merge($old['items'][0], ['category'=>'food']) && $bulk['personal']['2025-01']['items'][1] === array_merge($old['items'][1], ['category'=>'food']), 'Bulk changes selected categories across months and years, preserving all other fields');
+        auditCheck($bulk['personal']['2026-09']['items'][1] === $old['items'][1] && $bulk['personal']['2025-01']['items'][0] === $old['items'][0] && $bulk['business'] === $fixture['business'], 'Unchecked items and other scopes stay unchanged');
+        auditCheck($bulk['personal']['2026-09']['revision'] !== $old['revision'] && $bulk['personal']['2025-01']['revision'] !== $old['revision'], 'Every changed month gets a fresh revision');
+    } finally {
+        if (is_file($bulkPath)) { unlink($bulkPath); }
+        if (is_file($bulkPath . '.lock')) { unlink($bulkPath . '.lock'); }
+    }
     $searchFixture = ['personal'=>['2026-09'=>$old, '2025-01'=>$old], 'business'=>['2026-09'=>$old]];
     $matches = searchExpensesAudits($searchFixture, 'personal', '  LUNCH ');
     auditCheck(count($matches) === 4 && $matches[0]['month'] === '2026-09' && $matches[2]['month'] === '2025-01', 'Search is case-insensitive, spans years, and isolates scope');
@@ -102,6 +122,12 @@ try {
     $_GET = ['audit_search'=>'LUNCH'];
     ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
     auditCheck(strpos($html, '1 matching item') !== false && strpos($html, 'value="save_audit_item"') !== false && strpos($html, 'name="item[name]"') !== false, 'Search results render inline editing');
+    auditCheck(strpos($html, 'data-audit-select') !== false && strpos($html, 'value="save_audit_categories"') !== false && strpos($html, 'window.confirm') !== false, 'Search results include selection, bulk category form and confirmation');
+    $savedAudits = $audits;
+    $audits['personal']['2026-09']['items'] = array_fill(0, 60, $items[0]);
+    ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
+    auditCheck(substr_count($html, 'type="checkbox" data-audit-select') === 60, 'All matches beyond the former page limit are selectable');
+    $audits = $savedAudits;
     $isAuthenticated = false;
     ob_start(); require __DIR__ . '/../app/expenses-audit-view.php'; $html = ob_get_clean();
     auditCheck(strpos($html, 'Lunch') === false && strpos($html, 'Unlock Money Kata') !== false, 'Locked view hides audit details');
