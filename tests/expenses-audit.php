@@ -22,12 +22,15 @@ try {
     auditCheck($averages['categories'][0]['category'] === 'rent' && $averages['categories'][0]['average_cents'] === 100001, 'Most costly category is first, rounded to cents');
     auditCheck($averages['categories'][1]['average_cents'] === 15000, 'Income excluded; category absence counts as zero');
     $averageFixture['personal']['2026-04'] = ['items'=>[['type'=>'income','category'=>'food','amount_cents'=>100000]]];
-    auditCheck(expensesAuditCategoryAverages($averageFixture,'personal',2026)['categories'][1]['average_cents'] === 10000, 'Income-only audited months count in the denominator');
+    $withIncomeMonth = expensesAuditCategoryAverages($averageFixture, 'personal', 2026);
+    auditCheck($withIncomeMonth['months'] === 3 && count($withIncomeMonth['categories']) === 1, 'Income-only audited months count in the denominator; exactly $100 averages are excluded');
     auditCheck(expensesAuditCategoryAverages([], 'personal', 2026) === ['months'=>0,'categories'=>[]], 'Empty averages avoid division by zero');
     $manyCategories = [];
-    for ($i = 1; $i <= 7; $i++) { $manyCategories[] = ['type'=>'expense','category'=>'category'.$i,'amount_cents'=>$i * 100]; }
+    for ($i = 1; $i <= 7; $i++) { $manyCategories[] = ['type'=>'expense','category'=>'category'.$i,'amount_cents'=>10000 + $i]; }
+    $manyCategories[] = ['type'=>'expense','category'=>'below','amount_cents'=>9999];
+    $manyCategories[] = ['type'=>'expense','category'=>'exactly','amount_cents'=>10000];
     $top = expensesAuditCategoryAverages(['personal'=>['2026-01'=>['items'=>$manyCategories]]], 'personal', 2026);
-    auditCheck(count($top['categories']) === 5 && $top['categories'][4]['category'] === 'category3', 'Only five most costly categories shown');
+    auditCheck(count($top['categories']) === 7 && $top['categories'][0]['category'] === 'category7' && $top['categories'][6]['category'] === 'category1', 'Every category above $100 is shown, highest first, without a five-card limit');
     auditCheck(auditMonthValid('2026-02') && !auditMonthValid('2026-13') && !auditMonthValid('26-02'), 'Month validation');
     $items = validateAuditItems([$row, array_merge($row, ['type' => 'income', 'amount' => '100.30'])], $accounts, $categories);
     $yearFixture = ['personal' => [

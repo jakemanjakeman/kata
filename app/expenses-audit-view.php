@@ -63,9 +63,9 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 <section class="audit-hero" aria-labelledby="audit-hero-title">
 <h2 id="audit-hero-title">Year overview &middot; <?= $auditYear ?> &middot; <?= ucfirst($financeScope) ?></h2>
 <?php if ($auditAverages['categories'] === []): ?>
-<p class="subtitle">Save expenses in an audit to see your top categories and monthly averages here.</p>
+<p class="subtitle">No categories average more than $100 per month across saved audits with items in <?= $auditYear ?>.</p>
 <?php else: ?>
-<p class="subtitle">Average monthly expenses across <?= $auditAverages['months'] ?> saved month<?= $auditAverages['months'] === 1 ? '' : 's' ?> with items. Empty and missing audits are excluded; categories with no spending in an included month count as $0. Income is excluded.</p>
+<p class="subtitle">All categories averaging more than $100 per month, highest first, across <?= $auditAverages['months'] ?> saved month<?= $auditAverages['months'] === 1 ? '' : 's' ?> with items. Empty and missing audits are excluded; categories with no spending in an included month count as $0. Income is excluded.</p>
 <?php endif; ?>
 <div class="audit-hero-grid">
 <article class="audit-hero-card">

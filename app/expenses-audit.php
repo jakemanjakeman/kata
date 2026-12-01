@@ -231,7 +231,8 @@ function expensesAuditCategoryAverages(array $audits, string $scope, int $year):
     }
     arsort($totals, SORT_NUMERIC);
     $categories = [];
-    foreach (array_slice($totals, 0, 5, true) as $category => $total) {
+    foreach ($totals as $category => $total) {
+        if ($total <= 10000 * $months) { continue; }
         $categories[] = ['category' => $category, 'total_cents' => $total, 'average_cents' => (int)round($total / $months)];
     }
     return ['months' => $months, 'categories' => $categories];
