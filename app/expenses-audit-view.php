@@ -65,7 +65,7 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 <?php if ($auditAverages['categories'] === []): ?>
 <p class="subtitle">No categories average more than $100 per month across saved audits with items in <?= $auditYear ?>.</p>
 <?php else: ?>
-<p class="subtitle">All categories averaging more than $100 per month, highest first, across <?= $auditAverages['months'] ?> saved month<?= $auditAverages['months'] === 1 ? '' : 's' ?> with items. Empty and missing audits are excluded; categories with no spending in an included month count as $0. Income is excluded.</p>
+<p class="subtitle">Categories averaging more than $100 per month, grouped by parent bucket, across <?= $auditAverages['months'] ?> saved month<?= $auditAverages['months'] === 1 ? '' : 's' ?> with items. Percentages show each bucket's share of included expenses; slices show its categories. Empty and missing audits are excluded; categories with no spending in an included month count as $0. Income is excluded.</p>
 <?php endif; ?>
 <div class="audit-hero-grid">
 <article class="audit-hero-card">
@@ -74,15 +74,8 @@ $auditYearBalance = $auditYearTotals['net'] > 0 ? 'Surplus' : ($auditYearTotals[
 <p><?= $auditEscape(formatMoney($auditYearTotals['income'] / 100)) ?> income &minus; <?= $auditEscape(formatMoney($auditYearTotals['expense'] / 100)) ?> expenses</p>
 <p>Across <?= $auditYearTotals['months'] ?> saved month<?= $auditYearTotals['months'] === 1 ? '' : 's' ?> with items in <?= $auditYear ?>.</p>
 </article>
-<?php foreach ($auditAverages['categories'] as $rank => $categoryAverage): ?>
-<article class="audit-hero-card">
-<h3><?= $rank + 1 ?>. <?= $auditEscape($auditCategoryLabels[$categoryAverage['category']] ?? ucwords(str_replace('_', ' ', $categoryAverage['category']))) ?></h3>
-<strong class="audit-hero-amount"><?= $auditEscape(formatMoney($categoryAverage['average_cents'] / 100)) ?></strong>
-<p>average / month</p>
-<p><?= $auditEscape(formatMoney($categoryAverage['total_cents'] / 100)) ?> total in saved audits</p>
-</article>
-<?php endforeach; ?>
 </div>
+<?php if ($auditAverages['categories'] !== []): require __DIR__ . '/expenses-audit-buckets.php'; endif; ?>
 <?php require __DIR__ . '/expenses-audit-chart.php'; ?>
 </section>
 <nav class="audit-month-nav" aria-label="<?= $auditYear ?> audit months">

@@ -115,6 +115,22 @@ try {
     function budgetConfiguration(array $data, string $scope): array { return ['categories'=>[['id'=>'uncategorized','name'=>'Uncategorized','bucket'=>'household']]]; }
     function billCategoryOptions(): array { return ['uncategorized' => 'Uncategorized']; }
     function formatMoney(float $amount): string { return '$' . number_format($amount, 2); }
+    (static function (): void {
+        $auditEscape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+        $auditCategoryConfig = ['buckets'=>['home'=>'Home & living', 'empty'=>'Empty bucket'], 'categories'=>[['id'=>'rent','bucket'=>'home'], ['id'=>'food','bucket'=>'home']]];
+        $auditCategoryLabels = ['rent'=>'Rent', 'food'=>'Food', 'legacy'=>'Legacy'];
+        $auditAverages = expensesAuditCategoryAverages(['personal'=>['2026-01'=>['items'=>[
+            ['type'=>'expense','category'=>'rent','amount_cents'=>30000],
+            ['type'=>'expense','category'=>'food','amount_cents'=>20000],
+            ['type'=>'expense','category'=>'legacy','amount_cents'=>15000],
+            ['type'=>'expense','category'=>'small','amount_cents'=>10000],
+        ]]]], 'personal', 2026);
+        ob_start(); require __DIR__ . '/../app/expenses-audit-buckets.php'; $html = ob_get_clean();
+        auditCheck(substr_count($html, '<section class="audit-bucket-chart">') === 2 && strpos($html, 'Home &amp; living') !== false && strpos($html, '<h3>Other</h3>') !== false, 'Bucket pies group configured categories and retain historical categories');
+        auditCheck(strpos($html, '76.9%') !== false && strpos($html, '$500.00 / month') !== false, 'Bucket totals and shares use only qualifying expenses');
+        auditCheck(strpos($html, '<path ') !== false && strpos($html, '<circle ') !== false && strpos($html, '$300.00 / mo') !== false, 'Multiple and single slice pies render with readable category averages');
+        auditCheck(strpos($html, 'Empty bucket') === false && strpos($html, 'Small') === false, 'Empty buckets and categories at or below the threshold are excluded');
+    })();
     $financeScope = 'personal'; $auditMonth = '2026-09'; $data = ['accounts' => $accounts];
     $isAuthenticated = true; $auditError = ''; $audits = $all;
     $audit = $all['personal']['2026-09']; $auditRevision = $audit['revision'];
